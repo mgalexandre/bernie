@@ -1,0 +1,6 @@
+# Data lives in ~/.bernie, never here. These are a safety net.
+*.dmg
+*.app/
+backups/
+*.plist
+.DS_Store

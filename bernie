@@ -1,0 +1,229 @@
+#!/bin/zsh
+# bernie - run Arc on the ArcCore framework shipped with Dia.
+# Unofficial. Ships no browser code: you bring your own installers.
+set -euo pipefail
+
+REPO=${0:A:h}
+DATA=${BERNIE_HOME:-$HOME/.bernie}
+PROFILE=${BERNIE_PROFILE:-$HOME/Library/Application Support/Arc}
+DOMAIN=${BERNIE_DOMAIN:-company.thebrowser.Browser}
+INSTALLED=${BERNIE_APPS:-/Applications}/Arc.app
+BUILT=$DATA/app/Arc.app
+PREVIOUS=$DATA/app/Arc-previous.app
+ARC_DMG=$DATA/installers/Arc.dmg
+DIA_DMG=$DATA/installers/Dia.dmg
+CORE=Contents/Frameworks/ArcCore.framework
+DIA_URL=https://releases.diabrowser.com/release/Dia-latest.dmg
+VENDOR='=anchor apple generic and certificate leaf[subject.OU] = "S6N382Y83G"'
+MARK=bernie.managed
+NEED_GB=5
+UNTESTED=0
+TMP=
+
+say()  { print -r -- "$*" }
+warn() { print -ru2 -- "warning: $*" }
+die()  { print -ru2 -- "error: $*"; exit 1 }
+
+need_closed()   { ! pgrep -x Arc >/dev/null || die "quit Arc first (Cmd+Q)" }
+app_version()   { /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$1/Contents/Info.plist" }
+core_version()  { otool -arch arm64 -l "$1/$CORE/Versions/A/ArcCore" | awk '/LC_ID_DYLIB/{f=1} f&&/current version/&&!d{print $3; d=1}' }
+vendor_signed() { codesign --verify --strict -R="${VENDOR#=}" "$1" 2>/dev/null }
+managed()       { xattr -p $MARK "$1" >/dev/null 2>&1 }
+listed()        { awk -v k="$1" -v v="$2" '$1==k&&$2==v{f=1} END{exit !f}' $REPO/tested.txt }
+
+# Symbols in file $1 (needed) that are absent from file $2 (available)
+missing() { comm -23 "$1" "$2" }
+
+imports() { xcrun dyld_info -arch arm64 -imports "$1" | awk '/from ArcCore/{print $2}' | sort -u }
+exports() { xcrun dyld_info -arch arm64 -exports "$1" | awk '$1~/^0x/{print $2}' | sort -u }
+objc() { # one line per Objective-C class/protocol member, without addresses
+  xcrun dyld_info -arch arm64 -objc "$1" | awk '{gsub(/0x[0-9A-Fa-f]+/,""); $1=$1}
+    /^@end/{c="";next} /^@/{c=$0;print;next} NF&&c!=""{print c" :: "$0}' | sort -u
+}
+
+cleanup() {
+  [[ -n $TMP ]] || return 0
+  hdiutil detach $TMP/arc >/dev/null 2>&1 || true
+  hdiutil detach $TMP/dia >/dev/null 2>&1 || true
+  rm -f $TMP/*.txt(N); rmdir $TMP/arc $TMP/dia $TMP 2>/dev/null || true
+}
+
+unknown() { # stop on versions nobody has tried, unless --untested
+  (( UNTESTED )) || die "$1 has not been tested. Add --untested to try it anyway."
+  warn "$1 has not been tested."
+}
+
+cmd_doctor() {
+  [[ $(uname -m) == arm64 ]] || die "Apple Silicon only: Dia ships no Intel build of ArcCore"
+  xcrun -f dyld_info >/dev/null 2>&1 || die "Xcode command line tools missing (run: xcode-select --install)"
+  mkdir -p $DATA; chmod 700 $DATA
+  local gb=$(df -g $DATA | awk 'NR==2{print $4}')
+  (( gb >= NEED_GB )) || die "need ${NEED_GB} GB free, have ${gb} GB"
+  say "System OK (macOS $(sw_vers -productVersion), ${gb} GB free)"
+}
+
+cmd_download() {
+  mkdir -p ${DIA_DMG:h}
+  say "Downloading Dia from $DIA_URL"
+  curl -fL --progress-bar -o $DIA_DMG.part $DIA_URL
+  mv $DIA_DMG.part $DIA_DMG
+}
+
+keep_arc_installer() {
+  [[ -n ${1:-} ]] || return 0
+  [[ -f $1 ]] || die "no such file: $1"
+  mkdir -p ${ARC_DMG:h}
+  [[ ${1:A} == ${ARC_DMG:A} ]] || cp -c "$1" $ARC_DMG 2>/dev/null || cp "$1" $ARC_DMG
+}
+
+cmd_build() {
+  cmd_doctor; need_closed
+  keep_arc_installer "${1:-}"
+  [[ -f $ARC_DMG ]] || die "no Arc installer yet. Run: bernie setup /path/to/Arc.dmg"
+  [[ -f $DIA_DMG ]] || die "no Dia installer yet. Run: bernie update"
+  local sum=$(shasum -a 256 $ARC_DMG | cut -d' ' -f1)
+  listed arc-sha256 $sum || unknown "This Arc installer ($sum)"
+
+  TMP=$(mktemp -d); mkdir $TMP/arc $TMP/dia; trap cleanup EXIT
+  hdiutil attach -readonly -nobrowse -noautoopen -mountpoint $TMP/arc $ARC_DMG >/dev/null 2>&1 || die "cannot open $ARC_DMG"
+  hdiutil attach -readonly -nobrowse -noautoopen -mountpoint $TMP/dia $DIA_DMG >/dev/null 2>&1 || die "cannot open $DIA_DMG"
+  local arc=$TMP/arc/Arc.app dia=$TMP/dia/Dia.app
+  vendor_signed $arc || die "Arc is not signed by its vendor"
+  vendor_signed $dia/$CORE || die "Dia's ArcCore is not signed by its vendor"
+  local core=$(core_version $dia)
+  say "Arc $(app_version $arc) (ArcCore $(core_version $arc)) + Dia $(app_version $dia) (ArcCore $core)"
+  listed core $core || unknown "ArcCore $core"
+
+  imports $arc/Contents/MacOS/Arc > $TMP/need.txt
+  exports $dia/$CORE/Versions/A/ArcCore > $TMP/have.txt
+  objc $arc/$CORE/Versions/A/ArcCore > $TMP/objc-arc.txt
+  objc $dia/$CORE/Versions/A/ArcCore > $TMP/objc-dia.txt
+  [[ -s $TMP/need.txt && -s $TMP/objc-arc.txt ]] || die "could not read Arc's interface"
+  missing $TMP/need.txt $TMP/have.txt > $TMP/lost.txt
+  if [[ -s $TMP/lost.txt ]]; then cat $TMP/lost.txt; die "this Dia lacks the symbols above. Your current build is untouched."; fi
+  missing $TMP/objc-arc.txt $TMP/objc-dia.txt > $DATA/lost-objc.log
+  local lost=$(wc -l < $DATA/lost-objc.log | tr -d ' ')
+  say "Interface: all symbols present, $lost Objective-C entries lost"
+  (( ! lost )) || warn "some features may crash; see $DATA/lost-objc.log"
+
+  # Arc is never re-signed: without its iCloud entitlement it crashes in CloudKit.
+  local new=$DATA/app/.new
+  rm -rf $new; mkdir -p $new
+  rsync -a --exclude "/Arc.app/$CORE" $arc $new/
+  ditto $dia/$CORE $new/Arc.app/$CORE
+  vendor_signed $new/Arc.app/$CORE || die "the copied ArcCore failed its signature check"
+  xattr -w $MARK $core $new/Arc.app
+  if [[ -d $BUILT ]]; then rm -rf $PREVIOUS; mv $BUILT $PREVIOUS; fi
+  mv $new/Arc.app $BUILT; rmdir $new
+  say "Built $BUILT"
+  if managed $INSTALLED; then cmd_install; fi
+}
+
+cmd_install() {
+  need_closed
+  [[ -d $BUILT ]] || die "nothing built yet"
+  if [[ -e $INSTALLED ]] && ! managed $INSTALLED; then
+    die "$INSTALLED was not installed by bernie. Rename it, then run: bernie install"
+  fi
+  rm -rf $INSTALLED.new; cp -cR $BUILT $INSTALLED.new
+  rm -rf $INSTALLED; mv $INSTALLED.new $INSTALLED
+  managed $INSTALLED || xattr -w $MARK 1 $INSTALLED
+  say "Installed $INSTALLED"
+}
+
+cmd_uninstall() {
+  need_closed
+  managed $INSTALLED || die "$INSTALLED was not installed by bernie"
+  rm -rf $INSTALLED
+  say "Removed $INSTALLED. Your profile is untouched."
+}
+
+cmd_rollback() {
+  need_closed
+  [[ -d $PREVIOUS ]] || die "no previous build"
+  mv $BUILT $DATA/app/.swap; mv $PREVIOUS $BUILT; mv $DATA/app/.swap $PREVIOUS
+  say "Back to the previous build"
+  if managed $INSTALLED; then cmd_install; fi
+}
+
+cmd_banner() {
+  need_closed
+  local keys=(developerTool__farewellBannerDateOverride developerTool__farewellBannerShutdownDateOverride)
+  case ${1:-} in
+    off) defaults write $DOMAIN $keys[1] -date '2026-09-01 12:00:00 +0000'
+         defaults write $DOMAIN $keys[2] -date '2036-12-22 12:00:00 +0000'
+         say "Farewell banner hidden" ;;
+    on)  for k in $keys; do defaults delete $DOMAIN $k 2>/dev/null || true; done
+         say "Farewell banner restored" ;;
+    *)   die "usage: bernie banner on|off" ;;
+  esac
+}
+
+cmd_backup() {
+  need_closed
+  [[ -d $PROFILE ]] || die "no Arc profile at $PROFILE"
+  local dest=$DATA/backups/$(date +%Y-%m-%d_%H%M%S)
+  while [[ -e $dest ]]; do dest+=_; done
+  ( umask 077; mkdir -p $dest )
+  cp -cR "$PROFILE" $dest/Arc
+  defaults export $DOMAIN $dest/prefs.plist
+  say "Backed up to $dest (contains cookies and your session: keep it private)"
+}
+
+cmd_restore() {
+  need_closed
+  [[ -n ${1:-} && $1 != */* ]] || die "usage: bernie restore <name> (names: bernie status)"
+  local src=$DATA/backups/$1
+  [[ -d $src/Arc && -f $src/prefs.plist ]] || die "no such backup: $1"
+  if [[ -d $PROFILE ]]; then cmd_backup; rm -rf "$PROFILE"; fi
+  cp -cR $src/Arc "$PROFILE"
+  defaults delete $DOMAIN >/dev/null 2>&1 || true
+  defaults import $DOMAIN $src/prefs.plist
+  say "Restored $1"
+}
+
+cmd_status() {
+  if [[ -d $BUILT ]]; then say "Built:     Arc $(app_version $BUILT), ArcCore $(core_version $BUILT)"; else say "Built:     no"; fi
+  if managed $INSTALLED; then say "Installed: $INSTALLED"; elif [[ -e $INSTALLED ]]; then say "Installed: another Arc is at $INSTALLED"; else say "Installed: no"; fi
+  local b=($DATA/backups/*(N/:t)); say "Backups:   ${b:-none}"
+}
+
+cmd_setup() {
+  cmd_doctor; need_closed
+  if [[ -e $INSTALLED ]] && ! managed $INSTALLED; then
+    die "$INSTALLED already exists. Rename it (for example Arc-original.app), then run setup again."
+  fi
+  if [[ -d $PROFILE ]]; then cmd_backup; fi
+  keep_arc_installer "${1:-}"
+  [[ -f $ARC_DMG ]] || die "usage: bernie setup /path/to/Arc.dmg"
+  [[ -f $DIA_DMG ]] || cmd_download
+  cmd_build; cmd_install
+}
+
+cmd_update() { cmd_doctor; need_closed; cmd_download; cmd_build }
+
+cmd_help() {
+  cat <<'H'
+bernie setup <Arc.dmg>   back up your profile, build, and install to /Applications
+bernie update            fetch the latest Dia and rebuild on its engine
+bernie rollback          return to the previous build
+bernie banner on|off     show or hide Arc's farewell banner
+bernie backup            copy your Arc profile
+bernie restore <name>    put a backup back (backs up the current profile first)
+bernie install | uninstall | build | doctor | status
+
+--untested               allow Arc or ArcCore versions not listed in tested.txt
+H
+}
+
+main() {
+  local args=()
+  for a in "$@"; do if [[ $a == --untested ]]; then UNTESTED=1; else args+=("$a"); fi; done
+  local c=${args[1]:-help}
+  case $c in
+    setup|update|build|install|uninstall|rollback|banner|backup|restore|doctor|status|help) cmd_$c "${(@)args[2,-1]}" ;;
+    *) cmd_help; exit 1 ;;
+  esac
+}
+
+[[ $ZSH_EVAL_CONTEXT == *:file* ]] || main "$@"
