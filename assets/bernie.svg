@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 440" role="img" aria-labelledby="t d">
+  <title id="t">bernie</title>
+  <desc id="d">A browser window in sunglasses and a Hawaiian shirt, propped up by a broom, one hand waving on a string</desc>
+  <defs>
+    <filter id="sticker" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="fat"/>
+      <feGaussianBlur in="fat" stdDeviation="2" result="soft"/>
+      <feComponentTransfer in="soft" result="edge"><feFuncA type="linear" slope="6" intercept="-2.5"/></feComponentTransfer>
+      <feFlood flood-color="#fff"/><feComposite in2="edge" operator="in" result="white"/>
+      <feMerge><feMergeNode in="white"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="body"><rect x="112" y="84" width="256" height="248" rx="44"/></clipPath>
+    <g id="flower">
+      <g fill="#FFF3D6"><circle cy="-9" r="7.5"/><circle cx="8.6" cy="-2.8" r="7.5"/><circle cx="5.3" cy="7.3" r="7.5"/><circle cx="-5.3" cy="7.3" r="7.5"/><circle cx="-8.6" cy="-2.8" r="7.5"/></g>
+      <circle r="5" fill="#FFB52E"/>
+    </g>
+  </defs>
+  <g filter="url(#sticker)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- broom holding him up -->
+    <path d="M428 392 344 150" stroke="#2B2140" stroke-width="19"/>
+    <path d="M428 392 344 150" stroke="#D99A5B" stroke-width="9"/>
+    <path d="m404 366 38-13 22 42q-26 19-56 17Z" fill="#FFCB57" stroke="#2B2140" stroke-width="6"/>
+    <path d="m421 384 5 18m10-24 9 19" fill="none" stroke="#2B2140" stroke-width="4"/>
+    <!-- string -->
+    <path d="M56 12q14 60 14 120" fill="none" stroke="#2B2140" stroke-width="5"/>
+    <g transform="rotate(-8 240 220)">
+      <!-- legs -->
+      <g fill="none" stroke="#2B2140" stroke-width="27"><path d="M192 322q-4 28-18 48"/><path d="M280 322q8 28 24 44"/></g>
+      <g fill="none" stroke="#FFE3C2" stroke-width="15"><path d="M192 322q-4 28-18 48"/><path d="M280 322q8 28 24 44"/></g>
+      <g fill="#7A4B9E" stroke="#2B2140" stroke-width="6"><path d="M188 366q4 27-17 28h-34q-6-19 20-23 12-2 15-9Z"/><path d="M290 368q-1 27 19 27h34q5-19-21-22-12-1-16-10Z"/></g>
+      <!-- waving arm -->
+      <path d="M124 262Q62 240 80 118" fill="none" stroke="#2B2140" stroke-width="31"/>
+      <path d="M124 262Q62 240 80 118" fill="none" stroke="#FFE3C2" stroke-width="19"/>
+      <path d="M124 262q-30-10-41-38" fill="none" stroke="#2B2140" stroke-width="45"/>
+      <path d="M124 262q-30-10-41-38" fill="none" stroke="#FF6F61" stroke-width="33"/>
+      <path d="M62 112q-8-17 4-20t11 9q0-18 11-17t9 18q7-9 14-4t-4 20q-5 17-22 17t-23-23Z" fill="#FFE3C2" stroke="#2B2140" stroke-width="6"/>
+      <path d="M66 144q14 8 30 2" fill="none" stroke="#2B2140" stroke-width="6"/>
+      <!-- window -->
+      <g clip-path="url(#body)">
+        <path fill="#FFF8EA" d="M112 84h256v248H112z"/>
+        <path fill="#8FD8D2" d="M112 84h256v42H112z"/>
+        <path fill="#FF6F61" d="M112 250h256v82H112z"/>
+        <use xlink:href="#flower" x="146" y="286"/><use xlink:href="#flower" x="198" y="312"/><use xlink:href="#flower" x="296" y="304"/><use xlink:href="#flower" x="344" y="276"/>
+        <path d="M112 126h256M112 250h256" stroke="#2B2140" stroke-width="6"/>
+      </g>
+      <path d="m212 250 28 34 28-34Z" fill="#FFE3C2" stroke="#2B2140" stroke-width="6"/>
+      <path d="m204 249-8 24 25 4 19 7 19-7 25-4-8-24-36 35Z" fill="#FF9A8B" stroke="#2B2140" stroke-width="6"/>
+      <path d="M240 288v42" stroke="#2B2140" stroke-width="5"/>
+      <rect x="112" y="84" width="256" height="248" rx="44" fill="none" stroke="#2B2140" stroke-width="7"/>
+      <g stroke="#2B2140" stroke-width="4"><circle cx="150" cy="106" r="8" fill="#FF6F61"/><circle cx="175" cy="106" r="8" fill="#FFCB57"/><circle cx="200" cy="106" r="8" fill="#7ED6A0"/></g>
+      <!-- face -->
+      <g fill="#FFB3A7"><ellipse cx="148" cy="211" rx="14" ry="9"/><ellipse cx="332" cy="211" rx="14" ry="9"/></g>
+      <path d="M208 214q30 22 62-2" fill="none" stroke="#2B2140" stroke-width="6"/>
+      <path d="M244 224q1 21 14 19t9-26Z" fill="#FF6F61" stroke="#2B2140" stroke-width="5"/>
+      <g transform="rotate(5 240 172)">
+        <path d="M150 154h180" stroke="#2B2140" stroke-width="11"/>
+        <path d="M154 152h76v20q0 32-36 32t-40-32Zm96 0h76v20q-4 32-40 32t-36-32Z" fill="#2B2140" stroke="#2B2140" stroke-width="6"/>
+        <path d="m172 162-8 16m24-16-13 27m93-27-8 16m24-16-13 27" stroke="#fff" stroke-width="5" opacity=".85"/>
+      </g>
+      <!-- limp arm, draped over the broom -->
+      <path d="M358 266q44 14 44 62" fill="none" stroke="#2B2140" stroke-width="31"/>
+      <path d="M358 266q44 14 44 62" fill="none" stroke="#FFE3C2" stroke-width="19"/>
+      <path d="M358 266q26 7 36 25" fill="none" stroke="#2B2140" stroke-width="45"/>
+      <path d="M358 266q26 7 36 25" fill="none" stroke="#FF6F61" stroke-width="33"/>
+      <circle cx="402" cy="335" r="16" fill="#FFE3C2" stroke="#2B2140" stroke-width="6"/>
+    </g>
+  </g>
+</svg>

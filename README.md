@@ -1,4 +1,8 @@
-# bernie
+<p align="center">
+  <img src="assets/bernie.svg" width="300" alt="Bernie: a browser window in sunglasses and a Hawaiian shirt, propped up by a broom, waving because someone is pulling a string">
+</p>
+
+<h1 align="center">bernie</h1>
 
 Keeps a copy of Arc running on the up-to-date browser engine that ships with Dia.
 
